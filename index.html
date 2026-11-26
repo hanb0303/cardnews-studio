@@ -2061,6 +2061,7 @@ function renderEditor() {
   $('captionInput').value = project.captions?.[lang] || '';
   $('autoTransBtn').classList.toggle('hidden', lang === 'kr');
   $('autoTransBtn').textContent = lang === 'en' ? '한국어→영어 번역' : '한국어→중국어 번역';
+  $('applyPosAllBtn').textContent = s.type === 'cover' ? '표지에만 적용' : s.type === 'outro' ? '마무리에만 적용' : '본문 전체에 적용';
 
   renderTemplates();
 }
@@ -2243,11 +2244,15 @@ $('resetPosBtn').onclick = () => {
 };
 $('applyPosAllBtn').onclick = () => {
   const src = project.slides[activeIdx];
+  const group = src.type === 'cover' ? 'cover' : src.type === 'outro' ? 'outro' : 'body';
+  const match = (s) => group === 'cover' ? s.type === 'cover' : group === 'outro' ? s.type === 'outro' : (s.type !== 'cover' && s.type !== 'outro');
   project.slides.forEach((s) => {
+    if (!match(s)) return;
     s.textPosV = src.textPosV; s.textAlign = src.textAlign;
     s.textOffsetX = src.textOffsetX; s.textOffsetY = src.textOffsetY; s.titleScale = src.titleScale;
   });
-  markDirty(); flash('모든 장에 적용했습니다!');
+  const lbl = group === 'cover' ? '표지' : group === 'outro' ? '마무리' : '본문 전체';
+  markDirty(); flash(`${lbl} 슬라이드에만 적용했습니다!`);
 };
 
 $('saveTplBtn').onclick = () => {
