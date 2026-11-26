@@ -1,0 +1,2355 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>카드뉴스 스튜디오</title>
+<script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+:root {
+  --bg: #0f1115;
+  --panel: #171a21;
+  --panel-alt: #1f242e;
+  --border: #2a303d;
+  --text: #f3f4f6;
+  --muted: #9ca3af;
+  --primary: #ed80ae;
+  --primary-text: #380d20;
+  --accent: #38bdf8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans KR', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+}
+
+.studio-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+/* Topbar */
+.topbar {
+  min-height: 56px;
+  padding: 6px 16px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.topbar-left,
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.logo-badge {
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--primary);
+  color: var(--primary-text);
+  white-space: nowrap;
+}
+
+.project-select,
+.project-name-input,
+select,
+input[type='text'],
+input[type='password'],
+textarea {
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 13px;
+  font-family: inherit;
+}
+
+.project-select {
+  max-width: 170px;
+}
+
+.project-name-input {
+  width: 165px;
+}
+
+.dirty-dot {
+  color: #fbbf24;
+  font-size: 11px;
+}
+
+.saved-tag {
+  font-size: 11px;
+  color: #6ee7b7;
+  opacity: 0.85;
+}
+
+.status-pill {
+  font-size: 12px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+}
+
+.status-pill.error {
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  border-radius: 6px;
+  padding: 7px 11px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 0.15s;
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn:hover:not(:disabled) {
+  opacity: 0.9;
+}
+.btn-primary {
+  background: var(--primary);
+  color: var(--primary-text);
+}
+.btn-secondary {
+  background: var(--panel-alt);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.btn-accent {
+  background: #2563eb;
+  color: #ffffff;
+}
+.btn-ghost {
+  background: transparent;
+  color: var(--muted);
+}
+.btn-sm {
+  padding: 6px 10px;
+  font-size: 12px;
+}
+.btn-xs {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+.icon-btn {
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 6px;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.icon-btn.danger:hover {
+  border-color: #ef4444;
+  color: #f87171;
+}
+
+/* Workspace */
+.workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.editor-panel {
+  width: clamp(340px, 34vw, 440px);
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex-shrink: 0;
+}
+
+.lang-bar {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.lang-tabs,
+.lang-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.lang-tab {
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  padding: 5px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lang-tab.active {
+  background: var(--text);
+  color: #111;
+  border-color: var(--text);
+}
+
+.editor-subtabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.subtab {
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  padding: 9px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.subtab.active {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+  background: rgba(237, 128, 174, 0.06);
+}
+
+.slide-strip-box {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.strip-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.strip-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.slide-pills {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.slide-pill {
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 72px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.slide-pill.active {
+  border-color: var(--primary);
+  background: rgba(237, 128, 174, 0.14);
+}
+.pill-num {
+  font-weight: 700;
+  font-size: 12px;
+}
+.pill-type {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.form-scroll {
+  padding: 14px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+}
+
+.form-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.swatch-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 34px;
+}
+.swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  cursor: pointer;
+}
+.swatch.active {
+  border-color: #38bdf8;
+  transform: scale(1.12);
+}
+
+.field-group {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.field-group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.head-btns {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.upload-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--text);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.crop-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.crop-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.crop-controls input[type='range'] {
+  width: 100%;
+}
+
+.muted-note {
+  font-size: 12px;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.03);
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px dashed var(--border);
+}
+
+.kr-ref-box {
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.kr-ref-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #7dd3fc;
+}
+.kr-ref-title {
+  font-weight: 600;
+  color: var(--text);
+}
+.kr-ref-body {
+  color: var(--muted);
+  white-space: pre-line;
+  font-size: 11px;
+}
+
+.info-banner {
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #6ee7b7;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.seg-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.seg-btn {
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 5px;
+  padding: 6px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.seg-btn.active {
+  background: var(--primary);
+  color: var(--primary-text);
+  border-color: var(--primary);
+}
+
+.tpl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tpl-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.tpl-name {
+  font-size: 12px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Preview Panel */
+.preview-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: #0b0d11;
+}
+
+.preview-toolbar {
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.preview-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.single-stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 20px;
+}
+
+.canvas-frame {
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+  background: #000;
+}
+
+.carousel-stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  overflow-x: auto;
+  padding: 28px;
+}
+
+.carousel-card {
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  opacity: 0.78;
+  transition: opacity 0.15s, transform 0.15s;
+}
+.carousel-card.active,
+.carousel-card:hover {
+  opacity: 1;
+  transform: translateY(-4px);
+}
+.carousel-card.active .canvas-frame {
+  outline: 3px solid var(--primary);
+}
+.carousel-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+
+.modal-card {
+  width: 520px;
+  max-width: 92vw;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.modal-header h3 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+}
+
+.modal-desc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.modal-textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="studio-shell">
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="logo-badge">카드뉴스 스튜디오</span>
+      <select id="projectSelect" class="project-select"></select>
+      <button id="newProjBtn" class="btn btn-ghost btn-sm">+ 새 작업</button>
+      <button id="delProjBtn" class="icon-btn danger" title="현재 프로젝트 삭제">🗑</button>
+      <input id="projNameInput" class="project-name-input" placeholder="프로젝트 이름" />
+      <span id="saveState" class="saved-tag">저장됨</span>
+    </div>
+    <div class="topbar-right">
+      <span id="toastPill" class="status-pill hidden"></span>
+      <button id="draftBtn" class="btn btn-secondary btn-sm">① 원고 넣기</button>
+      <button id="saveBtn" class="btn btn-secondary btn-sm">저장</button>
+      <button id="zipCurBtn" class="btn btn-secondary btn-sm">현재 언어 ZIP</button>
+      <button id="zipAllBtn" class="btn btn-primary btn-sm">한·영·중 전체 ZIP</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="editor-panel">
+      <div class="lang-bar">
+        <div class="lang-tabs" id="langTabs">
+          <button class="lang-tab active" data-lang="kr">한국어 (KR)</button>
+          <button class="lang-tab" data-lang="en">English (EN)</button>
+          <button class="lang-tab" data-lang="zh">中文简体 (ZH)</button>
+        </div>
+        <div class="lang-actions">
+          <button id="autoTransBtn" class="btn btn-accent btn-xs hidden">자동번역</button>
+          <button id="apiBtn" class="icon-btn" title="번역 API 설정">🔑</button>
+        </div>
+      </div>
+
+      <div class="editor-subtabs">
+        <button id="tabSlideBtn" class="subtab active">② 슬라이드 편집</button>
+        <button id="tabBrandBtn" class="subtab">③ 디자인 · 캡션</button>
+      </div>
+
+      <div id="slideTabPane" style="display:flex;flex-direction:column;flex:1;min-height:0;">
+        <div class="slide-strip-box">
+          <div class="strip-header">
+            <span id="slideCountLabel">슬라이드</span>
+            <div class="strip-actions">
+              <button id="moveUpBtn" class="icon-btn" title="앞으로">↑</button>
+              <button id="moveDownBtn" class="icon-btn" title="뒤로">↓</button>
+              <button id="dupSlideBtn" class="icon-btn" title="복제">❐</button>
+              <button id="delSlideBtn" class="icon-btn danger" title="삭제">✕</button>
+              <button id="addSlideBtn" class="btn btn-primary btn-xs">+ 추가</button>
+            </div>
+          </div>
+          <div id="slidePills" class="slide-pills"></div>
+        </div>
+
+        <div class="form-scroll">
+          <div class="form-row-2">
+            <label class="field">
+              <span>카드 형태</span>
+              <select id="slideTypeSelect"></select>
+            </label>
+            <div class="field">
+              <span>배경 색상</span>
+              <div id="themeSwatches" class="swatch-row"></div>
+            </div>
+          </div>
+
+          <div id="photoSection" class="field-group">
+            <div class="field-group-head">
+              <span>사진 넣기</span>
+              <div class="head-btns">
+                <button id="clearImgBtn" type="button" class="btn btn-xs btn-secondary hidden">사진 비우기</button>
+                <label class="upload-btn">
+                  PC에서 선택
+                  <input id="imgUploadInput" type="file" accept="image/*" hidden />
+                </label>
+              </div>
+            </div>
+            <input id="imgUrlInput" type="text" placeholder="또는 사진 주소(URL) 붙여넣기" />
+            <div id="cropBox" class="crop-controls hidden">
+              <label>좌우 (<span id="posXVal">50</span>%)<input id="posXRange" type="range" min="0" max="100" /></label>
+              <label>상하 (<span id="posYVal">50</span>%)<input id="posYRange" type="range" min="0" max="100" /></label>
+              <label>확대 (<span id="zoomVal">100</span>%)<input id="zoomRange" type="range" min="100" max="180" /></label>
+            </div>
+          </div>
+          <div id="editorialNote" class="muted-note hidden">※ '글 강조' 형태는 텍스트 중심 카드로 사진을 사용하지 않습니다.</div>
+
+          <div id="krRefBox" class="kr-ref-box hidden">
+            <div class="kr-ref-label">참고용 한국어 원문</div>
+            <div id="krRefContent"></div>
+          </div>
+
+          <label class="field">
+            <span>작은 머리말 (태그)</span>
+            <input id="kickerInput" type="text" placeholder="예: SPOTTED · 성수동" />
+          </label>
+          <label class="field">
+            <span>큰 제목 (엔터로 줄바꿈)</span>
+            <textarea id="titleInput" rows="2" placeholder="큰 제목을 입력하세요"></textarea>
+          </label>
+          <label class="field">
+            <span id="subtitleLabel">부제목</span>
+            <input id="subtitleInput" type="text" placeholder="부제목을 입력하세요" />
+          </label>
+          <label class="field">
+            <span id="bodyLabel">본문 내용</span>
+            <textarea id="bodyInput" rows="4" placeholder="본문 내용을 입력하세요"></textarea>
+          </label>
+
+          <div class="field-group">
+            <div class="field-group-head">
+              <span>텍스트 위치 · 크기</span>
+              <div class="head-btns">
+                <button id="applyPosAllBtn" type="button" class="btn btn-xs btn-secondary">모든 장에 적용</button>
+                <button id="resetPosBtn" type="button" class="btn btn-xs btn-secondary">초기화</button>
+              </div>
+            </div>
+            <div class="form-row-2">
+              <div class="field">
+                <span>세로 위치</span>
+                <div class="seg-row" id="posVRow">
+                  <button type="button" class="seg-btn" data-v="top">상단</button>
+                  <button type="button" class="seg-btn" data-v="center">중앙</button>
+                  <button type="button" class="seg-btn" data-v="bottom">하단</button>
+                </div>
+              </div>
+              <div class="field">
+                <span>가로 정렬</span>
+                <div class="seg-row" id="alignRow">
+                  <button type="button" class="seg-btn" data-a="left">좌측</button>
+                  <button type="button" class="seg-btn" data-a="center">가운데</button>
+                  <button type="button" class="seg-btn" data-a="right">우측</button>
+                </div>
+              </div>
+            </div>
+            <div class="crop-controls">
+              <label>좌우 이동 (<span id="offXVal">0</span>)<input id="offXRange" type="range" min="-120" max="120" /></label>
+              <label>상하 이동 (<span id="offYVal">0</span>)<input id="offYRange" type="range" min="-240" max="240" /></label>
+              <label>제목 크기 (<span id="tScaleVal">100</span>%)<input id="tScaleRange" type="range" min="70" max="130" /></label>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <div class="field-group-head">
+              <span id="tplCountLabel">내 템플릿</span>
+              <button id="saveTplBtn" type="button" class="btn btn-xs btn-primary">현재 스타일 저장</button>
+            </div>
+            <div id="tplList" class="tpl-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="brandTabPane" class="form-scroll hidden">
+        <div class="field-group">
+          <div class="field-group-head"><span>전체 디자인 설정</span></div>
+          <label class="field">
+            <span>디자인 스타일 (프리셋)</span>
+            <select id="presetSelect"></select>
+          </label>
+          <label class="field">
+            <span>카드 비율 (인스타 / 샤오홍슈)</span>
+            <select id="ratioSelect"></select>
+          </label>
+          <label class="field">
+            <span>상단 브랜드 이름</span>
+            <input id="mastheadInput" type="text" />
+          </label>
+        </div>
+
+        <div id="zhTitleGroup" class="field-group hidden">
+          <div class="field-group-head">
+            <span>샤오홍슈(小红书) 노트 제목 (<span id="zhTitleLen">0</span>/20자)</span>
+            <button id="copyZhTitleBtn" type="button" class="btn btn-xs btn-secondary">제목 복사</button>
+          </div>
+          <input id="zhTitleInput" type="text" maxlength="25" placeholder="샤오홍슈 검색 노출용 20자 이내 제목" />
+        </div>
+
+        <div class="field-group">
+          <div class="field-group-head">
+            <span id="captionLabel">업로드용 본문 & 해시태그</span>
+            <button id="copyCaptionBtn" type="button" class="btn btn-xs btn-secondary">본문 복사</button>
+          </div>
+          <textarea id="captionInput" rows="6" placeholder="인스타그램 / 샤오홍슈 업로드용 본문과 해시태그"></textarea>
+        </div>
+      </div>
+    </aside>
+
+    <main class="preview-panel">
+      <div class="preview-toolbar">
+        <div id="previewInfo" class="preview-info"></div>
+        <div class="preview-actions">
+          <button id="viewSingleBtn" class="btn btn-sm btn-primary">1장 크게 보기</button>
+          <button id="viewCarouselBtn" class="btn btn-sm btn-secondary">전체 모아보기</button>
+          <button id="singlePngBtn" class="btn btn-sm btn-secondary">이 장만 PNG</button>
+        </div>
+      </div>
+      <div id="singleStage" class="single-stage">
+        <div id="singleFrame" class="canvas-frame">
+          <iframe id="singleIframe" sandbox="allow-scripts allow-same-origin" style="border:none;"></iframe>
+        </div>
+      </div>
+      <div id="carouselStage" class="carousel-stage hidden"></div>
+    </main>
+  </div>
+</div>
+
+<!-- Quick Draft Modal -->
+<div id="draftModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>원고 붙여넣기로 자동 구성</h3>
+      <button id="closeDraftBtn" class="icon-btn">✕</button>
+    </div>
+    <p class="modal-desc">빈 줄(엔터 2번)로 문단을 구분해 붙여넣으면 표지·본문·마무리 슬라이드로 자동 변환됩니다.</p>
+    <textarea id="draftTextarea" class="modal-textarea" rows="9" placeholder="여기에 원고를 붙여넣으세요..."></textarea>
+    <div class="modal-actions">
+      <button id="cancelDraftBtn" class="btn btn-secondary">취소</button>
+      <button id="applyDraftBtn" class="btn btn-primary">슬라이드 자동 생성</button>
+    </div>
+  </div>
+</div>
+
+<!-- API Settings Modal -->
+<div id="apiModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>영문·중문 번역 API 설정</h3>
+      <button id="closeApiBtn" class="icon-btn">✕</button>
+    </div>
+    <p class="modal-desc">발급받으신 API 키를 입력하면 한국어를 영어/중국어로 자동 번역합니다. 키는 현재 브라우저에만 저장됩니다.</p>
+    <div class="form-stack">
+      <label class="field">
+        <span>번역 서비스</span>
+        <select id="apiProviderSelect">
+          <option value="deepl">DeepL API (추천)</option>
+          <option value="google">Google Cloud Translation API</option>
+          <option value="openai">OpenAI API</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>API Key</span>
+        <input id="apiKeyInput" type="password" placeholder="API 키를 붙여넣으세요" />
+      </label>
+      <div class="modal-actions">
+        <button id="cancelApiBtn" class="btn btn-secondary">취소</button>
+        <button id="saveApiBtn" class="btn btn-primary">저장하기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const PRESETS = {
+  'seoul-spotted': {
+    id: 'seoul-spotted',
+    name: 'SEOUL SPOTTED (매거진)',
+    brandName: 'SEOUL SPOTTED',
+    marginX: 78,
+    mastheadY: 52,
+    pixelMotif: true,
+    pixelSize: 46,
+    fonts: {
+      titleEn: "'Syncopate', 'Noto Sans KR', 'Noto Sans SC', sans-serif",
+      titleCjk: "'Noto Sans KR', 'Noto Sans SC', 'Syncopate', sans-serif",
+      body: "'Poppins', 'Noto Sans KR', 'Noto Sans SC', sans-serif"
+    },
+    themes: {
+      burgundy: {
+        name: '버건디 (#380D20)',
+        bg: '#380D20',
+        text: '#FFFFFF',
+        accent: '#ED80AE',
+        accentText: '#ED80AE',
+        ctaBg: '#ED80AE',
+        ctaText: '#380D20',
+        muted: 'rgba(255,255,255,0.82)',
+        cardBg: 'rgba(255,255,255,0.09)'
+      },
+      pink: {
+        name: '핑크 (#ED80AE)',
+        bg: '#ED80AE',
+        text: '#380D20',
+        accent: '#380D20',
+        accentText: '#5C1132',
+        ctaBg: '#380D20',
+        ctaText: '#FFFFFF',
+        muted: 'rgba(56,13,32,0.88)',
+        cardBg: 'rgba(56,13,32,0.08)'
+      },
+      black: {
+        name: '블랙 (#111111)',
+        bg: '#111111',
+        text: '#FFFFFF',
+        accent: '#ED80AE',
+        accentText: '#ED80AE',
+        ctaBg: '#ED80AE',
+        ctaText: '#111111',
+        muted: 'rgba(255,255,255,0.8)',
+        cardBg: 'rgba(255,255,255,0.08)'
+      },
+      white: {
+        name: '화이트 (#FFFFFF)',
+        bg: '#FFFFFF',
+        text: '#111111',
+        accent: '#ED80AE',
+        accentText: '#9D174D',
+        ctaBg: '#380D20',
+        ctaText: '#FFFFFF',
+        muted: 'rgba(17,17,17,0.75)',
+        cardBg: 'rgba(17,17,17,0.05)'
+      }
+    }
+  },
+  'clean-minimal': {
+    id: 'clean-minimal',
+    name: '클린 미니멀 (범용)',
+    brandName: 'CARD NEWS',
+    marginX: 72,
+    mastheadY: 52,
+    pixelMotif: false,
+    pixelSize: 0,
+    fonts: {
+      titleEn: "'Poppins', 'Noto Sans KR', 'Noto Sans SC', sans-serif",
+      titleCjk: "'Noto Sans KR', 'Noto Sans SC', 'Poppins', sans-serif",
+      body: "'Poppins', 'Noto Sans KR', 'Noto Sans SC', sans-serif"
+    },
+    themes: {
+      burgundy: {
+        name: '네이비 (#0F172A)',
+        bg: '#0F172A',
+        text: '#F8FAFC',
+        accent: '#38BDF8',
+        accentText: '#38BDF8',
+        ctaBg: '#38BDF8',
+        ctaText: '#0F172A',
+        muted: 'rgba(248,250,252,0.78)',
+        cardBg: 'rgba(255,255,255,0.08)'
+      },
+      pink: {
+        name: '웜 크림 (#FAF7F2)',
+        bg: '#FAF7F2',
+        text: '#1C1917',
+        accent: '#E11D48',
+        accentText: '#BE123C',
+        ctaBg: '#1C1917',
+        ctaText: '#FFFFFF',
+        muted: 'rgba(28,25,23,0.75)',
+        cardBg: 'rgba(28,25,23,0.05)'
+      },
+      black: {
+        name: '차콜 (#18181B)',
+        bg: '#18181B',
+        text: '#FFFFFF',
+        accent: '#A78BFA',
+        accentText: '#A78BFA',
+        ctaBg: '#A78BFA',
+        ctaText: '#18181B',
+        muted: 'rgba(255,255,255,0.75)',
+        cardBg: 'rgba(255,255,255,0.08)'
+      },
+      white: {
+        name: '화이트 (#FFFFFF)',
+        bg: '#FFFFFF',
+        text: '#18181B',
+        accent: '#2563EB',
+        accentText: '#1D4ED8',
+        ctaBg: '#18181B',
+        ctaText: '#FFFFFF',
+        muted: 'rgba(24,24,27,0.72)',
+        cardBg: 'rgba(24,24,27,0.05)'
+      }
+    }
+  }
+};
+
+const ASPECT_RATIOS = {
+  '4:5': { id: '4:5', label: '인스타 세로 4:5 (1080×1350)', width: 1080, height: 1350 },
+  '3:4': { id: '3:4', label: '샤오홍슈 3:4 (1080×1440)', width: 1080, height: 1440 },
+  '1:1': { id: '1:1', label: '정사각형 1:1 (1080×1080)', width: 1080, height: 1080 }
+};
+
+const SLIDE_TYPES = [
+  { id: 'cover', label: '표지' },
+  { id: 'photo-split', label: '사진+글' },
+  { id: 'editorial', label: '글 강조' },
+  { id: 'product-grid', label: '아이템 비교' },
+  { id: 'visit-info', label: '방문 정보' },
+  { id: 'outro', label: '마무리' }
+];
+
+function getSlideTypeLabel(typeId) {
+  return SLIDE_TYPES.find((t) => t.id === typeId)?.label || typeId;
+}
+
+function createBlankProject(name = '새 카드뉴스') {
+  return {
+    id: `proj_${Date.now()}`,
+    name,
+    presetId: 'seoul-spotted',
+    aspectRatio: '4:5',
+    brandMasthead: 'SEOUL SPOTTED',
+    updatedAt: new Date().toISOString(),
+    captions: {
+      kr: '',
+      en: '',
+      zh: '',
+      zhTitle: ''
+    },
+    slides: [
+      {
+        id: `s_${Date.now()}_1`,
+        type: 'cover',
+        theme: 'burgundy',
+        image: '',
+        imagePosX: 50,
+        imagePosY: 50,
+        imageZoom: 100,
+        text: {
+          kr: { kicker: 'NEW ISSUE', title: '제목을 입력하세요', subtitle: '부제목을 입력하세요', body: '' },
+          en: { kicker: '', title: '', subtitle: '', body: '' },
+          zh: { kicker: '', title: '', subtitle: '', body: '' }
+        }
+      },
+      {
+        id: `s_${Date.now()}_2`,
+        type: 'photo-split',
+        theme: 'pink',
+        image: '',
+        imagePosX: 50,
+        imagePosY: 50,
+        imageZoom: 100,
+        text: {
+          kr: { kicker: '01 / POINT', title: '핵심 내용', subtitle: '', body: '여기에 설명을 입력하세요.' },
+          en: { kicker: '', title: '', subtitle: '', body: '' },
+          zh: { kicker: '', title: '', subtitle: '', body: '' }
+        }
+      },
+      {
+        id: `s_${Date.now()}_3`,
+        type: 'outro',
+        theme: 'black',
+        image: '',
+        imagePosX: 50,
+        imagePosY: 50,
+        imageZoom: 100,
+        text: {
+          kr: { kicker: 'SAVE THIS', title: '저장해두고\n방문해 보세요.', subtitle: '@SEOULSPOTTED', body: '' },
+          en: { kicker: '', title: '', subtitle: '', body: '' },
+          zh: { kicker: '', title: '', subtitle: '', body: '' }
+        }
+      }
+    ]
+  };
+}
+
+function createDefaultProject() {
+  return {
+    id: `proj_${Date.now()}`,
+    name: '무신사 뷰티 성수 SPOTTED',
+    presetId: 'seoul-spotted',
+    aspectRatio: '4:5',
+    brandMasthead: 'SEOUL SPOTTED',
+    updatedAt: new Date().toISOString(),
+    captions: {
+      kr: '자동차 정비소에서 뷰티 플레이그라운드로 변신한 성수의 새로운 스팟, 무신사 뷰티 성수.\n\n#성수동 #무신사뷰티 #서울스파티드 #K뷰티',
+      en: 'From an old car repair shop to a 3-floor beauty playground — inside Musinsa Beauty Seongsu.\n\n#SeoulSpotted #MusinsaBeauty #Seongsu #KBeauty',
+      zh: '从旧汽车修理厂变身三层美妆游乐场——探店首尔圣水 Musinsa Beauty。\n\n#首尔探店 #圣水洞 #韩国美妆 #SeoulSpotted',
+      zhTitle: '圣水洞必逛！汽车厂变身3层美妆乐园'
+    },
+    slides: [
+      {
+        id: 's1',
+        type: 'cover',
+        theme: 'burgundy',
+        image: 'https://image.msscdn.net/thumbnails/ocmp/contents/content/file_1794321932374_998cb03f5a8a.jpg?w=1080',
+        imagePosX: 50,
+        imagePosY: 50,
+        imageZoom: 100,
+        text: {
+          kr: {
+            kicker: 'SPOTTED · SEONGSU',
+            title: '자동차 공업사에서\n립 컬러의 성지로.',
+            subtitle: '무신사 뷰티 성수 스페이스',
+            body: ''
+          },
+          en: {
+            kicker: 'SPOTTED · SEONGSU',
+            title: 'FROM CAR REPAIRS\nTO LIP COLORS.',
+            subtitle: 'MUSINSA BEAUTY SEONGSU',
+            body: ''
+          },
+          zh: {
+            kicker: 'SPOTTED · 圣水洞',
+            title: '从汽车修理厂\n到唇色新地标。',
+            subtitle: 'MUSINSA BEAUTY 圣水旗舰空间',
+            body: ''
+          }
+        }
+      },
+      {
+        id: 's2',
+        type: 'photo-split',
+        theme: 'pink',
+        image: 'https://image.msscdn.net/thumbnails/ocmp/contents/content/file_1794387333815_1f50c4b0e5ef.jpg?w=1080',
+        imagePosX: 50,
+        imagePosY: 50,
+        imageZoom: 100,
+        text: {
+          kr: {
+            kicker: '01 / THE SPACE',
+            title: '뷰티를 위한\n새로운 주소.',
+            subtitle: '성수동 연무장길',
+            body: '거친 콘크리트 골조를 그대로 살린 공간 안에서 인디 K-뷰티 브랜드의 시그니처 텍스처를 한 번에 테스트해 보세요.'
+          },
+          en: {
+            kicker: '01 / THE SPACE',
+            title: 'A NEW ADDRESS\nFOR BEAUTY.',
+            subtitle: 'YEONMUJANG-GIL, SEONGSU',
+            body: 'Inside the raw concrete structure of a former garage, discover curated K-beauty brands and test every shade freely.'
+          },
+          zh: {
+            kicker: '01 / 空间亮点',
+            title: '为美妆而生的\n全新坐标。',
+            subtitle: '圣水洞 演武场路',
+            body: '保留粗犷水泥结构的旧车库空间里，汇聚了众多小众韩妆品牌的明星质地与色号，可自由试色体验。'
+          }
+        }
+      },
+      {
+        id: 's3',
+        type: 'product-grid',
+        theme: 'white',
+        image: '',
+        imagePosX: 50,
+        imagePosY: 50,
+        imageZoom: 100,
+        text: {
+          kr: {
+            kicker: '02 / MUST TRY',
+            title: '에디터 추천\n현장 픽 3가지',
+            subtitle: '발색 · 가격 · 포인트 한눈에',
+            body: '퓌 립앤치크 블러리 푸딩팟 | 맑게 올라오는 수채화 발색 | #E86A82 | ₩22,000\n힌스 로 글로우 젤 틴트 | 탱글한 유리알 광택 립 | #C43E5C | ₩17,000\n투에이엔 퓨어 글래시 하이라이터 | 자연스러운 물광 피부 표현 | #F6D5C9 | ₩18,000'
+          },
+          en: {
+            kicker: '02 / MUST TRY',
+            title: '3 EDITOR PICKS\nTO TEST ON SITE',
+            subtitle: 'SHADES & PRICES AT A GLANCE',
+            body: 'fwee Blurry Pudding Pot | Soft watercolor matte blur | #E86A82 | ₩22,000\nhince Raw Glow Gel Tint | Glass-like juicy shine | #C43E5C | ₩17,000\n2aN Pure Glassy Highlighter | Clear dewy skin glow | #F6D5C9 | ₩18,000'
+          },
+          zh: {
+            kicker: '02 / 编辑推荐',
+            title: '现场必试\n3款人气单品',
+            subtitle: '色号与价格一目了然',
+            body: 'fwee 唇颊两用布丁膏 | 清透水彩柔雾妆效 | #E86A82 | ₩22,000\nhince 水光凝胶唇釉 | 饱满玻璃唇光泽 | #C43E5C | ₩17,000\n2aN 清透水光高光 | 自然透亮水光肌 | #F6D5C9 | ₩18,000'
+          }
+        }
+      },
+      {
+        id: 's4',
+        type: 'visit-info',
+        theme: 'black',
+        image: 'https://image.msscdn.net/thumbnails/ocmp/contents/content/file_1794321874134_1e0835a3d813.jpg?w=1080',
+        imagePosX: 50,
+        imagePosY: 50,
+        imageZoom: 100,
+        text: {
+          kr: {
+            kicker: 'VISIT INFO',
+            title: '방문 전 체크\n위치 · 운영시간',
+            subtitle: '무신사 뷰티 성수',
+            body: '주소 | 서울 성동구 연무장길 81 (무신사 뷰티 성수)\n운영시간 | 매일 11:00 - 20:00\n가는 법 | 2호선 성수역 4번 출구 도보 5분\n팁 | 텍스 리펀 가능 · QR 스캔 시 온라인 단독 혜택 확인'
+          },
+          en: {
+            kicker: 'VISIT INFO',
+            title: 'PLAN YOUR\nSTOP IN SEONGSU',
+            subtitle: 'MUSINSA BEAUTY SEONGSU (무신사 뷰티 성수)',
+            body: 'Address | 81 Yeonmujang-gil, Seongdong-gu, Seoul (서울 성동구 연무장길 81)\nHours | Daily 11:00 - 20:00\nSubway | Seongsu Station (Line 2) Exit 4, 5 min walk\nTip | Tax-free available · Scan QR tags for online exclusives'
+          },
+          zh: {
+            kicker: '探店指南',
+            title: '出行必看\n地址与营业时间',
+            subtitle: 'Musinsa Beauty 圣水 (무신사 뷰티 성수)',
+            body: '韩文地址 | 서울 성동구 연무장길 81 (圣水洞 演武场路 81)\n营业时间 | 每天 11:00 - 20:00\n地铁交通 | 2号线 圣水站 4号出口 步行5分钟\n贴士 | 支持退税 · 店内扫码可享线上专享优惠'
+          }
+        }
+      }
+    ]
+  };
+}
+
+
+
+function escapeHtml(str = '') {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function nl2br(str = '') {
+  return escapeHtml(str).replace(/\n/g, '<br/>');
+}
+
+function sanitizeImageUrl(url = '', baseUrl = '') {
+  const trimmed = String(url || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('data:image/')) { return trimmed; }
+  if (trimmed.startsWith('/uploads/')) {
+    return baseUrl ? `${baseUrl}${trimmed}` : trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return trimmed;
+    }
+  } catch {
+    return '';
+  }
+  return '';
+}
+
+function clampNum(val, min, max, fallback) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+function sanitizeHexColor(val = '') {
+  const trimmed = String(val).trim();
+  return /^#[0-9a-fA-F]{3,6}$/.test(trimmed) ? trimmed : '';
+}
+
+function renderSlideHtml({
+  slide,
+  slideIndex = 0,
+  totalSlides = 1,
+  project = {},
+  lang = 'kr',
+  baseUrl = ''
+}) {
+  const safeLang = ['kr', 'en', 'zh'].includes(lang) ? lang : 'kr';
+  const preset = PRESETS[project.presetId] || PRESETS['seoul-spotted'];
+  const ratio = ASPECT_RATIOS[project.aspectRatio] || ASPECT_RATIOS['4:5'];
+  const theme = preset.themes[slide.theme] || preset.themes.burgundy;
+
+  const accentText = theme.accentText || theme.accent;
+  const ctaBg = theme.ctaBg || theme.accent;
+  const ctaText = theme.ctaText || '#111111';
+
+  const content = (slide.text && slide.text[safeLang]) || (slide.text && slide.text.kr) || {};
+  const kicker = content.kicker || '';
+  const title = content.title || '';
+  const subtitle = content.subtitle || '';
+  const body = content.body || '';
+
+  const isEn = safeLang === 'en';
+  const titleFont = isEn ? preset.fonts.titleEn : preset.fonts.titleCjk;
+  const titleLetterSpacing = isEn && preset.id === 'seoul-spotted' ? '-0.05em' : '-0.03em';
+  const titleLineHeight = isEn ? '1.05' : '1.16';
+  const masthead = escapeHtml(project.brandMasthead || preset.brandName);
+  const pageBadge = `${String(slideIndex + 1).padStart(2, '0')} / ${String(totalSlides).padStart(2, '0')}`;
+
+  const imageUrl = sanitizeImageUrl(slide.image, baseUrl);
+  const posX = clampNum(slide.imagePosX, 0, 100, 50);
+  const posY = clampNum(slide.imagePosY, 0, 100, 50);
+  const zoom = clampNum(slide.imageZoom, 100, 200, 100) / 100;
+  const imgStyle = `object-fit:cover;object-position:${posX}% ${posY}%;transform:scale(${zoom});transform-origin:${posX}% ${posY}%;`;
+
+  const textPosV = ['top', 'center', 'bottom'].includes(slide.textPosV)
+    ? slide.textPosV
+    : slide.type === 'cover'
+    ? 'bottom'
+    : 'center';
+  const textAlign = ['left', 'center', 'right'].includes(slide.textAlign) ? slide.textAlign : 'left';
+  const textOffsetX = clampNum(slide.textOffsetX, -120, 120, 0);
+  const textOffsetY = clampNum(slide.textOffsetY, -240, 240, 0);
+  const titleScale = clampNum(slide.titleScale, 70, 130, 100) / 100;
+
+  const textTransform = `transform:translate(${textOffsetX}px, ${textOffsetY}px);text-align:${textAlign};`;
+  const flexJustify = textPosV === 'top' ? 'flex-start' : textPosV === 'bottom' ? 'flex-end' : 'center';
+  const coverMarginStyle =
+    textPosV === 'top'
+      ? 'margin-top:76px;margin-bottom:auto;'
+      : textPosV === 'center'
+      ? 'margin-top:auto;margin-bottom:auto;padding-bottom:0;'
+      : 'margin-top:auto;margin-bottom:0;';
+  const coverAlignItems =
+    textAlign === 'center' ? 'justify-content:center;' : textAlign === 'right' ? 'justify-content:flex-end;' : '';
+  const coverScrimBg =
+    textPosV === 'top'
+      ? 'linear-gradient(180deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.32) 38%, rgba(0,0,0,0) 65%, rgba(0,0,0,0.28) 100%)'
+      : textPosV === 'center'
+      ? 'linear-gradient(180deg, rgba(0,0,0,0.18) 0%, rgba(0,0,0,0.52) 50%, rgba(0,0,0,0.35) 100%)'
+      : 'linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 46%, rgba(0,0,0,0.42) 72%, rgba(0,0,0,0.78) 100%)';
+
+  const pixelMotifHtml = preset.pixelMotif
+    ? `<div class="pixel-motif" aria-hidden="true">
+         <span class="px-sq" style="background:${theme.accent};"></span>
+         <span class="px-sq" style="background:${theme.text};opacity:0.35;"></span>
+         <span class="px-sq" style="background:${theme.accent};opacity:0.7;"></span>
+       </div>`
+    : '';
+
+  let bodyHtml = '';
+
+  if (slide.type === 'cover') {
+    const pinSvg = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;opacity:0.9;"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>`;
+    bodyHtml = `
+      <div class="slide cover-slide">
+        ${
+          imageUrl
+            ? `<div class="cover-bg"><img src="${escapeHtml(imageUrl)}" style="${imgStyle}" /></div>`
+            : `<div class="cover-bg" style="background:linear-gradient(135deg, ${theme.bg}, ${theme.accent});opacity:0.45;"></div>`
+        }
+        <div class="cover-scrim" style="background:${coverScrimBg};"></div>
+        <div class="cover-content" style="${coverMarginStyle}${textTransform}">
+          ${kicker ? `<div class="cover-kicker">${escapeHtml(kicker)}</div>` : ''}
+          <h1 class="cover-title autofit" data-max="78" data-min="42" style="font-family:${titleFont};letter-spacing:${titleLetterSpacing};line-height:1.22;">${nl2br(title)}</h1>
+          ${
+            subtitle
+              ? `<div class="cover-sub-row" style="${coverAlignItems}">${pinSvg}<span>${escapeHtml(subtitle)}</span></div>`
+              : ''
+          }
+        </div>
+        <div class="cover-brand-mark">${masthead}</div>
+      </div>
+    `;
+  } else if (slide.type === 'photo-split') {
+    const imgHeight = ratio.height >= 1350 ? 640 : 470;
+    bodyHtml = `
+      <div class="slide split-slide">
+        <header class="masthead">
+          <span class="masthead-brand">${masthead}</span>
+          <span class="masthead-page">${pageBadge}</span>
+        </header>
+        <div class="split-photo" style="height:${imgHeight}px;">
+          ${
+            imageUrl
+              ? `<img src="${escapeHtml(imageUrl)}" style="${imgStyle}" />`
+              : `<div class="photo-placeholder" style="background:${theme.cardBg};color:${theme.muted};">사진을 추가하세요</div>`
+          }
+          ${pixelMotifHtml}
+        </div>
+        <div class="split-text" style="justify-content:${flexJustify};${textTransform}">
+          ${kicker ? `<div class="kicker" style="color:${accentText};">${escapeHtml(kicker)}</div>` : ''}
+          <h2 class="section-title autofit" data-max="70" data-min="38" style="font-family:${titleFont};letter-spacing:${titleLetterSpacing};line-height:${titleLineHeight};">${nl2br(title)}</h2>
+          ${subtitle ? `<div class="sub-line" style="color:${accentText};">${escapeHtml(subtitle)}</div>` : ''}
+          ${body ? `<p class="body-copy">${nl2br(body)}</p>` : ''}
+        </div>
+      </div>
+    `;
+  } else if (slide.type === 'editorial') {
+    bodyHtml = `
+      <div class="slide editorial-slide">
+        <header class="masthead">
+          <span class="masthead-brand">${masthead}</span>
+          <span class="masthead-page">${pageBadge}</span>
+        </header>
+        <div class="editorial-inner" style="justify-content:${flexJustify};${textTransform}">
+          ${kicker ? `<div class="kicker" style="color:${accentText};">${escapeHtml(kicker)}</div>` : ''}
+          <h2 class="hero-title autofit" data-max="82" data-min="42" style="font-family:${titleFont};letter-spacing:${titleLetterSpacing};line-height:${titleLineHeight};">${nl2br(title)}</h2>
+          ${subtitle ? `<div class="editorial-sub" style="border-left:6px solid ${accentText};">${escapeHtml(subtitle)}</div>` : ''}
+          ${body ? `<div class="editorial-card" style="background:${theme.cardBg};"><p class="body-copy-lg">${nl2br(body)}</p></div>` : ''}
+        </div>
+        ${pixelMotifHtml}
+      </div>
+    `;
+  } else if (slide.type === 'product-grid') {
+    const lines = body
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const itemsHtml =
+      lines.length > 0
+        ? lines
+            .slice(0, 4)
+            .map((line, idx) => {
+              const parts = line.split('|').map((p) => p.trim());
+              const itemName = parts[0] || line;
+              const itemDesc = parts[1] || '';
+              const swatchHex = sanitizeHexColor(parts[2] || '');
+              const priceTag = parts[3] || (!swatchHex && parts[2] ? parts[2] : '');
+
+              return `
+                <div class="grid-item" style="background:${theme.cardBg};">
+                  <div class="grid-num" style="background:${swatchHex || ctaBg};color:${swatchHex ? '#FFFFFF' : ctaText};">${swatchHex ? '' : `0${idx + 1}`}</div>
+                  <div class="grid-info">
+                    <div class="grid-title-row">
+                      <span class="grid-name">${escapeHtml(itemName)}</span>
+                      ${priceTag ? `<span class="grid-price" style="color:${accentText};">${escapeHtml(priceTag)}</span>` : ''}
+                    </div>
+                    ${itemDesc ? `<div class="grid-desc" style="color:${theme.muted};">${escapeHtml(itemDesc)}</div>` : ''}
+                  </div>
+                </div>
+              `;
+            })
+            .join('')
+        : `<div class="grid-item" style="background:${theme.cardBg};"><div class="grid-name">본문에 줄바꿈으로 아이템을 입력하세요 (예: 제품명 | 한 줄 설명 | #색상코드 | 가격)</div></div>`;
+
+    bodyHtml = `
+      <div class="slide grid-slide">
+        <header class="masthead">
+          <span class="masthead-brand">${masthead}</span>
+          <span class="masthead-page">${pageBadge}</span>
+        </header>
+        <div class="grid-header" style="${textTransform}">
+          ${kicker ? `<div class="kicker" style="color:${accentText};">${escapeHtml(kicker)}</div>` : ''}
+          <h2 class="section-title autofit" data-max="66" data-min="36" style="font-family:${titleFont};letter-spacing:${titleLetterSpacing};line-height:${titleLineHeight};">${nl2br(title)}</h2>
+          ${subtitle ? `<div class="sub-line" style="color:${theme.muted};">${escapeHtml(subtitle)}</div>` : ''}
+        </div>
+        ${
+          imageUrl
+            ? `<div class="grid-banner"><img src="${escapeHtml(imageUrl)}" style="${imgStyle}" /></div>`
+            : ''
+        }
+        <div class="grid-list" style="justify-content:${flexJustify};transform:translate(${textOffsetX}px, ${textOffsetY}px);">${itemsHtml}</div>
+        ${pixelMotifHtml}
+      </div>
+    `;
+  } else if (slide.type === 'visit-info') {
+    const lines = body
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const rowsHtml =
+      lines.length > 0
+        ? lines.slice(0, 5).map((line) => {
+            const parts = line.split('|').map((p) => p.trim());
+            const label = parts.length > 1 ? parts[0] : 'INFO';
+            const value = parts.length > 1 ? parts.slice(1).join(' · ') : parts[0];
+            return `
+              <div class="visit-row" style="background:${theme.cardBg};">
+                <span class="visit-label" style="color:${accentText};">${escapeHtml(label)}</span>
+                <span class="visit-value">${escapeHtml(value)}</span>
+              </div>
+            `;
+          }).join('')
+        : `<div class="visit-row" style="background:${theme.cardBg};"><span class="visit-value">주소 | 운영시간 | 가는 법 형식으로 입력하세요.</span></div>`;
+
+    bodyHtml = `
+      <div class="slide visit-slide">
+        <header class="masthead">
+          <span class="masthead-brand">${masthead}</span>
+          <span class="masthead-page">${pageBadge}</span>
+        </header>
+        <div class="grid-header" style="${textTransform}">
+          ${kicker ? `<div class="kicker" style="color:${accentText};">${escapeHtml(kicker)}</div>` : ''}
+          <h2 class="section-title autofit" data-max="66" data-min="36" style="font-family:${titleFont};letter-spacing:${titleLetterSpacing};line-height:${titleLineHeight};">${nl2br(title)}</h2>
+          ${subtitle ? `<div class="sub-line" style="color:${theme.muted};">${escapeHtml(subtitle)}</div>` : ''}
+        </div>
+        ${
+          imageUrl
+            ? `<div class="grid-banner" style="height:240px;"><img src="${escapeHtml(imageUrl)}" style="${imgStyle}" /></div>`
+            : ''
+        }
+        <div class="visit-list" style="justify-content:${flexJustify};transform:translate(${textOffsetX}px, ${textOffsetY}px);">${rowsHtml}</div>
+        ${pixelMotifHtml}
+      </div>
+    `;
+  } else {
+    // outro
+    bodyHtml = `
+      <div class="slide outro-slide">
+        ${
+          imageUrl
+            ? `<div class="cover-bg"><img src="${escapeHtml(imageUrl)}" style="${imgStyle}opacity:0.42;" /></div>`
+            : ''
+        }
+        <div class="outro-overlay" style="background:linear-gradient(180deg, ${theme.bg}CC 0%, ${theme.bg}F2 100%);"></div>
+        <header class="masthead">
+          <span class="masthead-brand">${masthead}</span>
+          <span class="masthead-page">${pageBadge}</span>
+        </header>
+        <div class="outro-center" style="justify-content:${flexJustify};align-items:${textAlign === 'center' ? 'center' : textAlign === 'right' ? 'flex-end' : 'flex-start'};${textTransform}">
+          ${kicker ? `<div class="kicker" style="color:${accentText};">${escapeHtml(kicker)}</div>` : ''}
+          <h2 class="hero-title autofit" data-max="80" data-min="42" style="font-family:${titleFont};letter-spacing:${titleLetterSpacing};line-height:${titleLineHeight};">${nl2br(title)}</h2>
+          ${body ? `<p class="body-copy-lg" style="margin-top:28px;color:${theme.muted};">${nl2br(body)}</p>` : ''}
+          ${subtitle ? `<div class="cta-pill" style="background:${ctaBg};color:${ctaText};">${escapeHtml(subtitle)}</div>` : ''}
+        </div>
+        ${pixelMotifHtml}
+      </div>
+    `;
+  }
+
+  return `<!DOCTYPE html>
+<html lang="${safeLang}">
+<head>
+<meta charset="UTF-8" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Sans+SC:wght@400;500;700;900&family=Poppins:wght@400;600;700&family=Syncopate:wght@700&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: ${ratio.width}px;
+    height: ${ratio.height}px;
+    overflow: hidden;
+    background: ${theme.bg};
+    color: ${theme.text};
+    font-family: ${preset.fonts.body};
+    -webkit-font-smoothing: antialiased;
+  }
+  .slide {
+    position: relative;
+    width: ${ratio.width}px;
+    height: ${ratio.height}px;
+    background: ${theme.bg};
+    color: ${theme.text};
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .masthead {
+    position: relative;
+    z-index: 10;
+    padding: ${preset.mastheadY}px ${preset.marginX}px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: ${preset.fonts.body};
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+  .masthead-page {
+    font-weight: 600;
+    opacity: 0.9;
+  }
+  .kicker {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+  .hero-title {
+    font-weight: 900;
+    word-break: keep-all;
+  }
+  .section-title {
+    font-weight: 900;
+    word-break: keep-all;
+  }
+  .sub-line {
+    font-size: 27px;
+    font-weight: 700;
+    margin-top: 14px;
+  }
+  .body-copy {
+    font-size: 29px;
+    line-height: 1.58;
+    margin-top: 22px;
+    color: ${theme.muted};
+    word-break: keep-all;
+  }
+  .body-copy-lg {
+    font-size: 33px;
+    line-height: 1.62;
+    word-break: keep-all;
+  }
+
+  /* Cover (Full-bleed editorial style) */
+  .cover-bg { position: absolute; inset: 0; z-index: 1; }
+  .cover-bg img { width: 100%; height: 100%; display: block; }
+  .cover-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: linear-gradient(
+      180deg,
+      rgba(0,0,0,0) 0%,
+      rgba(0,0,0,0) 46%,
+      rgba(0,0,0,0.42) 72%,
+      rgba(0,0,0,0.78) 100%
+    );
+  }
+  .cover-content {
+    position: relative;
+    z-index: 10;
+    margin-top: auto;
+    padding: 0 ${preset.marginX}px 96px;
+    color: #FFFFFF;
+  }
+  .cover-kicker {
+    font-size: 24px;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.9);
+    margin-bottom: 18px;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.35);
+  }
+  .cover-title {
+    font-weight: 700;
+    word-break: keep-all;
+    color: #FFFFFF;
+    text-shadow: 0 4px 18px rgba(0,0,0,0.32);
+  }
+  .cover-sub-row {
+    margin-top: 24px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 27px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: rgba(255,255,255,0.92);
+    text-shadow: 0 2px 10px rgba(0,0,0,0.35);
+  }
+  .cover-brand-mark {
+    position: absolute;
+    right: ${preset.marginX}px;
+    bottom: 44px;
+    z-index: 12;
+    font-family: ${preset.fonts.body};
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: rgba(255,255,255,0.92);
+    text-shadow: 0 2px 10px rgba(0,0,0,0.4);
+  }
+
+  /* Photo Split */
+  .split-photo {
+    position: relative;
+    margin: 34px ${preset.marginX}px 0;
+    border-radius: 8px;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .split-photo img { width: 100%; height: 100%; display: block; }
+  .photo-placeholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    font-weight: 600;
+  }
+  .split-text {
+    padding: 44px ${preset.marginX}px 72px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    flex: 1;
+  }
+
+  /* Editorial */
+  .editorial-inner {
+    flex: 1;
+    padding: 64px ${preset.marginX}px 96px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .editorial-sub {
+    margin-top: 26px;
+    padding-left: 22px;
+    font-size: 29px;
+    font-weight: 700;
+  }
+  .editorial-card {
+    margin-top: 38px;
+    padding: 40px;
+    border-radius: 12px;
+  }
+
+  /* Product Grid & Visit Info */
+  .grid-header {
+    padding: 36px ${preset.marginX}px 22px;
+  }
+  .grid-banner {
+    margin: 0 ${preset.marginX}px 24px;
+    height: 260px;
+    border-radius: 8px;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .grid-banner img { width: 100%; height: 100%; display: block; }
+  .grid-list, .visit-list {
+    padding: 0 ${preset.marginX}px 84px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    flex: 1;
+    justify-content: center;
+  }
+  .grid-item {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    padding: 24px 28px;
+    border-radius: 10px;
+  }
+  .grid-num {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    font-weight: 700;
+    flex-shrink: 0;
+    border: 2px solid rgba(128,128,128,0.2);
+  }
+  .grid-info {
+    flex: 1;
+    min-width: 0;
+  }
+  .grid-title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+  }
+  .grid-name {
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.35;
+    word-break: keep-all;
+  }
+  .grid-price {
+    font-size: 25px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .grid-desc {
+    font-size: 24px;
+    margin-top: 6px;
+    line-height: 1.4;
+    word-break: keep-all;
+  }
+
+  .visit-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 20px 26px;
+    border-radius: 10px;
+  }
+  .visit-label {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .visit-value {
+    font-size: 26px;
+    font-weight: 600;
+    line-height: 1.42;
+    word-break: keep-all;
+  }
+
+  /* Outro */
+  .outro-overlay { position: absolute; inset: 0; z-index: 2; }
+  .outro-center {
+    position: relative;
+    z-index: 10;
+    flex: 1;
+    padding: 0 ${preset.marginX}px 80px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+  }
+  .cta-pill {
+    margin-top: 42px;
+    padding: 20px 40px;
+    border-radius: 999px;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
+  /* Pixel Motif */
+  .pixel-motif {
+    position: absolute;
+    right: ${preset.marginX}px;
+    bottom: 42px;
+    z-index: 12;
+    display: flex;
+    gap: 8px;
+  }
+  .split-photo .pixel-motif {
+    right: 20px;
+    bottom: 20px;
+  }
+  .px-sq {
+    width: ${preset.pixelSize}px;
+    height: ${preset.pixelSize}px;
+    display: block;
+  }
+</style>
+</head>
+<body>
+  ${bodyHtml}
+  <script>
+    (function autofit() {
+      const els = document.querySelectorAll('.autofit');
+      const scale = ${titleScale};
+      els.forEach((el) => {
+        const max = Math.round(parseInt(el.dataset.max || '84', 10) * scale);
+        const min = Math.round(parseInt(el.dataset.min || '36', 10) * Math.min(scale, 1));
+        let size = max;
+        el.style.fontSize = size + 'px';
+        const maxHeight = ${ratio.height >= 1350 ? 340 : 260};
+        while ((el.scrollHeight > maxHeight || el.scrollWidth > ${ratio.width - preset.marginX * 2 + 4}) && size > min) {
+          size -= 2;
+          el.style.fontSize = size + 'px';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>`;
+}
+
+
+const STORAGE_PROJECTS = 'cn_studio_projects_v1';
+const STORAGE_TEMPLATES = 'cn_studio_templates_v1';
+const STORAGE_API = 'cardnews_translate_api';
+
+let projects = [];
+try { projects = JSON.parse(localStorage.getItem(STORAGE_PROJECTS) || '[]'); } catch {}
+if (!Array.isArray(projects) || projects.length === 0) projects = [createDefaultProject()];
+
+let customTemplates = [];
+try { customTemplates = JSON.parse(localStorage.getItem(STORAGE_TEMPLATES) || '[]'); } catch {}
+
+let apiSettings = { provider: 'deepl', apiKey: '' };
+try { apiSettings = JSON.parse(localStorage.getItem(STORAGE_API) || '{"provider":"deepl","apiKey":""}'); } catch {}
+
+let project = projects[0];
+let activeIdx = 0;
+let lang = 'kr';
+let editorTab = 'slide';
+let viewMode = 'single';
+let toastTimer = null;
+
+const $ = (id) => document.getElementById(id);
+
+function flash(msg, isError = false) {
+  const pill = $('toastPill');
+  pill.textContent = msg;
+  pill.className = 'status-pill' + (isError ? ' error' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => pill.classList.add('hidden'), 3500);
+}
+
+function saveAllProjects(silent = true) {
+  project.updatedAt = new Date().toISOString();
+  const idx = projects.findIndex((p) => p.id === project.id);
+  if (idx >= 0) projects[idx] = project;
+  else projects.unshift(project);
+  localStorage.setItem(STORAGE_PROJECTS, JSON.stringify(projects));
+  $('saveState').textContent = '저장됨';
+  if (!silent) flash('브라우저에 저장되었습니다!');
+  renderProjectSelect();
+}
+
+function markDirty() {
+  $('saveState').textContent = '저장 중...';
+  clearTimeout(window.__saveT);
+  window.__saveT = setTimeout(() => saveAllProjects(true), 600);
+}
+
+function renderProjectSelect() {
+  const sel = $('projectSelect');
+  sel.innerHTML = projects.map((p) => `<option value="${p.id}" ${p.id === project.id ? 'selected' : ''}>${p.name}</option>`).join('');
+  $('projNameInput').value = project.name || '';
+}
+
+function renderTemplates() {
+  $('tplCountLabel').textContent = `내 템플릿 (${customTemplates.length}개)`;
+  const list = $('tplList');
+  if (customTemplates.length === 0) {
+    list.innerHTML = '<div class="muted-note" style="padding:6px 8px;">스타일을 맞춘 뒤 [현재 스타일 저장]을 누르면 다음에 클릭 한 번으로 적용됩니다.</div>';
+    return;
+  }
+  list.innerHTML = customTemplates.map((t) => `
+    <div class="tpl-item">
+      <span class="tpl-name">${t.name}</span>
+      <div class="head-btns">
+        <button type="button" class="btn btn-xs btn-secondary" onclick="applyTpl('${t.id}')">적용</button>
+        <button type="button" class="icon-btn danger" style="width:24px;height:24px;" onclick="delTpl('${t.id}')">✕</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+window.applyTpl = (id) => {
+  const tpl = customTemplates.find((t) => t.id === id);
+  if (!tpl) return;
+  if (tpl.presetId) project.presetId = tpl.presetId;
+  Object.assign(project.slides[activeIdx], tpl.slideStyle);
+  markDirty();
+  renderAll();
+  flash(`'${tpl.name}' 적용 완료!`);
+};
+
+window.delTpl = (id) => {
+  customTemplates = customTemplates.filter((t) => t.id !== id);
+  localStorage.setItem(STORAGE_TEMPLATES, JSON.stringify(customTemplates));
+  renderTemplates();
+  flash('템플릿을 삭제했습니다.');
+};
+
+function renderPreview() {
+  const ratio = ASPECT_RATIOS[project.aspectRatio] || ASPECT_RATIOS['4:5'];
+  $('previewInfo').textContent = `${ratio.label} · ${activeIdx + 1} / ${project.slides.length}장`;
+
+  if (viewMode === 'single') {
+    $('singleStage').classList.remove('hidden');
+    $('carouselStage').classList.add('hidden');
+    const stage = $('singleStage');
+    const availW = Math.max(260, stage.clientWidth - 48);
+    const availH = Math.max(300, stage.clientHeight - 48);
+    const scale = Math.min(availW / ratio.width, availH / ratio.height, 0.56);
+    const frame = $('singleFrame');
+    frame.style.width = ratio.width * scale + 'px';
+    frame.style.height = ratio.height * scale + 'px';
+    const iframe = $('singleIframe');
+    iframe.style.width = ratio.width + 'px';
+    iframe.style.height = ratio.height + 'px';
+    iframe.style.transform = `scale(${scale})`;
+    iframe.style.transformOrigin = 'top left';
+    iframe.srcdoc = renderSlideHtml({ slide: project.slides[activeIdx], slideIndex: activeIdx, totalSlides: project.slides.length, project, lang });
+  } else {
+    $('singleStage').classList.add('hidden');
+    $('carouselStage').classList.remove('hidden');
+    const miniScale = 0.27;
+    const stage = $('carouselStage');
+    stage.innerHTML = '';
+    project.slides.forEach((s, idx) => {
+      const card = document.createElement('div');
+      card.className = 'carousel-card' + (idx === activeIdx ? ' active' : '');
+      card.onclick = () => { activeIdx = idx; renderAll(); };
+      const frame = document.createElement('div');
+      frame.className = 'canvas-frame';
+      frame.style.width = ratio.width * miniScale + 'px';
+      frame.style.height = ratio.height * miniScale + 'px';
+      const ifr = document.createElement('iframe');
+      ifr.sandbox = 'allow-scripts allow-same-origin';
+      ifr.style.cssText = `width:${ratio.width}px;height:${ratio.height}px;transform:scale(${miniScale});transform-origin:top left;border:none;pointer-events:none;`;
+      ifr.srcdoc = renderSlideHtml({ slide: s, slideIndex: idx, totalSlides: project.slides.length, project, lang });
+      frame.appendChild(ifr);
+      const lbl = document.createElement('div');
+      lbl.className = 'carousel-label';
+      lbl.textContent = `${String(idx + 1).padStart(2, '0')} · ${getSlideTypeLabel(s.type)}`;
+      card.appendChild(frame);
+      card.appendChild(lbl);
+      stage.appendChild(card);
+    });
+  }
+}
+
+function renderEditor() {
+  const s = project.slides[activeIdx] || project.slides[0];
+  const preset = PRESETS[project.presetId] || PRESETS['seoul-spotted'];
+
+  $('slideCountLabel').textContent = `슬라이드 (${project.slides.length}장)`;
+  $('slidePills').innerHTML = project.slides.map((sl, i) => `
+    <button class="slide-pill ${i === activeIdx ? 'active' : ''}" onclick="selectSlide(${i})">
+      <span class="pill-num">${String(i + 1).padStart(2, '0')}</span>
+      <span class="pill-type">${getSlideTypeLabel(sl.type)}</span>
+    </button>
+  `).join('');
+
+  $('slideTypeSelect').innerHTML = SLIDE_TYPES.map((t) => `<option value="${t.id}" ${s.type === t.id ? 'selected' : ''}>${t.label}</option>`).join('');
+  $('themeSwatches').innerHTML = Object.entries(preset.themes).map(([k, th]) => `
+    <button type="button" class="swatch ${s.theme === k ? 'active' : ''}" style="background:${th.bg}" title="${th.name}" onclick="setTheme('${k}')"></button>
+  `).join('');
+
+  if (s.type === 'editorial') {
+    $('photoSection').classList.add('hidden');
+    $('editorialNote').classList.remove('hidden');
+  } else {
+    $('photoSection').classList.remove('hidden');
+    $('editorialNote').classList.add('hidden');
+    $('imgUrlInput').value = s.image || '';
+    $('clearImgBtn').classList.toggle('hidden', !s.image);
+    $('cropBox').classList.toggle('hidden', !s.image);
+    $('posXRange').value = s.imagePosX ?? 50; $('posXVal').textContent = s.imagePosX ?? 50;
+    $('posYRange').value = s.imagePosY ?? 50; $('posYVal').textContent = s.imagePosY ?? 50;
+    $('zoomRange').value = s.imageZoom ?? 100; $('zoomVal').textContent = s.imageZoom ?? 100;
+  }
+
+  const txt = (s.text && s.text[lang]) || {};
+  $('kickerInput').value = txt.kicker || '';
+  $('titleInput').value = txt.title || '';
+  $('subtitleInput').value = txt.subtitle || '';
+  $('bodyInput').value = txt.body || '';
+  $('subtitleLabel').textContent = s.type === 'outro' ? '하단 버튼 문구' : '부제목';
+  $('bodyLabel').textContent = '본문 내용' + (s.type === 'product-grid' ? ' (형식: 제품명 | 설명 | #색상코드 | 가격)' : s.type === 'visit-info' ? ' (형식: 항목 | 내용)' : '');
+
+  const kr = (s.text && s.text.kr) || {};
+  const showRef = lang !== 'kr' && (kr.kicker || kr.title || kr.subtitle || kr.body);
+  $('krRefBox').classList.toggle('hidden', !showRef);
+  if (showRef) {
+    $('krRefContent').innerHTML = [
+      kr.kicker ? `<div class="kr-ref-body">머리말: ${kr.kicker}</div>` : '',
+      kr.title ? `<div class="kr-ref-title">${kr.title}</div>` : '',
+      kr.subtitle ? `<div class="kr-ref-body">부제목: ${kr.subtitle}</div>` : '',
+      kr.body ? `<div class="kr-ref-body">${kr.body}</div>` : ''
+    ].join('');
+  }
+
+  const curV = s.textPosV || (s.type === 'cover' ? 'bottom' : 'center');
+  document.querySelectorAll('#posVRow .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.v === curV));
+  const curA = s.textAlign || 'left';
+  document.querySelectorAll('#alignRow .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.a === curA));
+
+  $('offXRange').value = s.textOffsetX ?? 0; $('offXVal').textContent = s.textOffsetX ?? 0;
+  $('offYRange').value = s.textOffsetY ?? 0; $('offYVal').textContent = s.textOffsetY ?? 0;
+  $('tScaleRange').value = s.titleScale ?? 100; $('tScaleVal').textContent = s.titleScale ?? 100;
+
+  $('presetSelect').innerHTML = Object.values(PRESETS).map((p) => `<option value="${p.id}" ${project.presetId === p.id ? 'selected' : ''}>${p.name}</option>`).join('');
+  $('ratioSelect').innerHTML = Object.values(ASPECT_RATIOS).map((r) => `<option value="${r.id}" ${project.aspectRatio === r.id ? 'selected' : ''}>${r.label}</option>`).join('');
+  $('mastheadInput').value = project.brandMasthead || '';
+  $('zhTitleGroup').classList.toggle('hidden', lang !== 'zh');
+  $('zhTitleInput').value = project.captions?.zhTitle || '';
+  $('zhTitleLen').textContent = (project.captions?.zhTitle || '').length;
+  $('captionLabel').textContent = `업로드용 본문 & 해시태그 (${lang.toUpperCase()})`;
+  $('captionInput').value = project.captions?.[lang] || '';
+  $('autoTransBtn').classList.toggle('hidden', lang === 'kr');
+  $('autoTransBtn').textContent = lang === 'en' ? '한국어→영어 번역' : '한국어→중국어 번역';
+
+  renderTemplates();
+}
+
+window.selectSlide = (i) => { activeIdx = i; renderAll(); };
+window.setTheme = (k) => { project.slides[activeIdx].theme = k; markDirty(); renderAll(); };
+
+function renderAll() {
+  renderProjectSelect();
+  renderEditor();
+  renderPreview();
+}
+
+async function captureSlidePng(slide, idx, targetLang) {
+  const ratio = ASPECT_RATIOS[project.aspectRatio] || ASPECT_RATIOS['4:5'];
+  const htmlStr = renderSlideHtml({ slide, slideIndex: idx, totalSlides: project.slides.length, project, lang: targetLang });
+  const ifr = document.createElement('iframe');
+  ifr.style.cssText = `position:fixed;left:-9999px;top:0;width:${ratio.width}px;height:${ratio.height}px;border:none;`;
+  document.body.appendChild(ifr);
+  ifr.contentDocument.open();
+  ifr.contentDocument.write(htmlStr);
+  ifr.contentDocument.close();
+  await new Promise((r) => setTimeout(r, 450));
+  if (ifr.contentDocument.fonts) await ifr.contentDocument.fonts.ready;
+  const dataUrl = await htmlToImage.toPng(ifr.contentDocument.body, { width: ratio.width, height: ratio.height, pixelRatio: 1 });
+  document.body.removeChild(ifr);
+  return dataUrl;
+}
+
+$('singlePngBtn').onclick = async () => {
+  flash('PNG 이미지 생성 중...');
+  try {
+    const url = await captureSlidePng(project.slides[activeIdx], activeIdx, lang);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${String(activeIdx + 1).padStart(2, '0')}_${lang}.png`;
+    a.click();
+    flash('PNG 다운로드 완료!');
+  } catch (e) { flash('PNG 생성 실패: ' + e.message, true); }
+};
+
+async function exportZip(langs) {
+  flash('ZIP 파일 생성 중...');
+  try {
+    const zip = new JSZip();
+    for (const l of langs) {
+      const folder = langs.length > 1 ? zip.folder(l) : zip;
+      for (let i = 0; i < project.slides.length; i++) {
+        const dataUrl = await captureSlidePng(project.slides[i], i, l);
+        const base64 = dataUrl.split(',')[1];
+        folder.file(`${String(i + 1).padStart(2, '0')}_${l}.png`, base64, { base64: true });
+      }
+      const cap = project.captions?.[l] || '';
+      const zhT = l === 'zh' && project.captions?.zhTitle ? `[샤오홍슈 제목]\n${project.captions.zhTitle}\n\n` : '';
+      if (cap || zhT) folder.file(`caption_${l}.txt`, zhT + cap);
+    }
+    const blob = await zip.generateAsync({ type: 'blob' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${project.name || 'cardnews'}_${langs.length > 1 ? 'ALL' : langs[0]}.zip`;
+    a.click();
+    flash('ZIP 다운로드 완료!');
+  } catch (e) { flash('ZIP 생성 오류: ' + e.message, true); }
+}
+
+$('zipCurBtn').onclick = () => exportZip([lang]);
+$('zipAllBtn').onclick = () => exportZip(['kr', 'en', 'zh']);
+
+// Event bindings
+$('projectSelect').onchange = (e) => {
+  const f = projects.find((p) => p.id === e.target.value);
+  if (f) { project = f; activeIdx = 0; renderAll(); }
+};
+$('newProjBtn').onclick = () => {
+  project = createBlankProject(`새 카드뉴스 ${projects.length + 1}`);
+  activeIdx = 0; lang = 'kr'; markDirty(); renderAll();
+};
+$('delProjBtn').onclick = () => {
+  if (!confirm(`'${project.name}' 프로젝트를 삭제할까요?`)) return;
+  projects = projects.filter((p) => p.id !== project.id);
+  if (projects.length === 0) projects = [createDefaultProject()];
+  project = projects[0]; activeIdx = 0;
+  localStorage.setItem(STORAGE_PROJECTS, JSON.stringify(projects));
+  renderAll();
+};
+$('projNameInput').oninput = (e) => { project.name = e.target.value; markDirty(); renderProjectSelect(); };
+$('saveBtn').onclick = () => saveAllProjects(false);
+
+document.querySelectorAll('#langTabs .lang-tab').forEach((btn) => {
+  btn.onclick = () => {
+    lang = btn.dataset.lang;
+    document.querySelectorAll('#langTabs .lang-tab').forEach((b) => b.classList.toggle('active', b === btn));
+    renderAll();
+  };
+});
+
+$('tabSlideBtn').onclick = () => {
+  editorTab = 'slide';
+  $('tabSlideBtn').classList.add('active'); $('tabBrandBtn').classList.remove('active');
+  $('slideTabPane').classList.remove('hidden'); $('brandTabPane').classList.add('hidden');
+};
+$('tabBrandBtn').onclick = () => {
+  editorTab = 'brand';
+  $('tabBrandBtn').classList.add('active'); $('tabSlideBtn').classList.remove('active');
+  $('brandTabPane').classList.remove('hidden'); $('slideTabPane').classList.add('hidden');
+};
+
+$('addSlideBtn').onclick = () => {
+  project.slides.push({ id: 's_' + Date.now(), type: 'photo-split', theme: 'burgundy', image: '', imagePosX: 50, imagePosY: 50, imageZoom: 100, text: { kr: { kicker: 'NEW', title: '제목을 입력하세요', subtitle: '', body: '' }, en: {}, zh: {} } });
+  activeIdx = project.slides.length - 1; markDirty(); renderAll();
+};
+$('dupSlideBtn').onclick = () => {
+  const cp = JSON.parse(JSON.stringify(project.slides[activeIdx]));
+  cp.id = 's_' + Date.now();
+  project.slides.splice(activeIdx + 1, 0, cp);
+  activeIdx++; markDirty(); renderAll();
+};
+$('moveUpBtn').onclick = () => {
+  if (activeIdx <= 0) return;
+  [project.slides[activeIdx], project.slides[activeIdx - 1]] = [project.slides[activeIdx - 1], project.slides[activeIdx]];
+  activeIdx--; markDirty(); renderAll();
+};
+$('moveDownBtn').onclick = () => {
+  if (activeIdx >= project.slides.length - 1) return;
+  [project.slides[activeIdx], project.slides[activeIdx + 1]] = [project.slides[activeIdx + 1], project.slides[activeIdx]];
+  activeIdx++; markDirty(); renderAll();
+};
+$('delSlideBtn').onclick = () => {
+  if (project.slides.length <= 1) return flash('최소 1장이 필요합니다.', true);
+  project.slides.splice(activeIdx, 1);
+  activeIdx = Math.max(0, activeIdx - 1); markDirty(); renderAll();
+};
+
+$('slideTypeSelect').onchange = (e) => { project.slides[activeIdx].type = e.target.value; markDirty(); renderAll(); };
+$('imgUrlInput').oninput = (e) => { project.slides[activeIdx].image = e.target.value; markDirty(); renderPreview(); $('clearImgBtn').classList.toggle('hidden', !e.target.value); $('cropBox').classList.toggle('hidden', !e.target.value); };
+$('clearImgBtn').onclick = () => { project.slides[activeIdx].image = ''; markDirty(); renderAll(); };
+$('imgUploadInput').onchange = (e) => {
+  const f = e.target.files?.[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => { project.slides[activeIdx].image = reader.result; markDirty(); renderAll(); };
+  reader.readAsDataURL(f);
+};
+
+['posXRange', 'posYRange', 'zoomRange', 'offXRange', 'offYRange', 'tScaleRange'].forEach((id) => {
+  $(id).oninput = (e) => {
+    const s = project.slides[activeIdx];
+    const v = Number(e.target.value);
+    if (id === 'posXRange') s.imagePosX = v;
+    if (id === 'posYRange') s.imagePosY = v;
+    if (id === 'zoomRange') s.imageZoom = v;
+    if (id === 'offXRange') s.textOffsetX = v;
+    if (id === 'offYRange') s.textOffsetY = v;
+    if (id === 'tScaleRange') s.titleScale = v;
+    markDirty(); renderEditor(); renderPreview();
+  };
+});
+
+['kickerInput', 'titleInput', 'subtitleInput', 'bodyInput'].forEach((id) => {
+  $(id).oninput = (e) => {
+    const s = project.slides[activeIdx];
+    if (!s.text[lang]) s.text[lang] = {};
+    const map = { kickerInput: 'kicker', titleInput: 'title', subtitleInput: 'subtitle', bodyInput: 'body' };
+    s.text[lang][map[id]] = e.target.value;
+    markDirty(); renderPreview();
+  };
+});
+
+document.querySelectorAll('#posVRow .seg-btn').forEach((b) => {
+  b.onclick = () => { project.slides[activeIdx].textPosV = b.dataset.v; markDirty(); renderAll(); };
+});
+document.querySelectorAll('#alignRow .seg-btn').forEach((b) => {
+  b.onclick = () => { project.slides[activeIdx].textAlign = b.dataset.a; markDirty(); renderAll(); };
+});
+$('resetPosBtn').onclick = () => {
+  const s = project.slides[activeIdx];
+  s.textPosV = s.type === 'cover' ? 'bottom' : 'center';
+  s.textAlign = 'left'; s.textOffsetX = 0; s.textOffsetY = 0; s.titleScale = 100;
+  markDirty(); renderAll();
+};
+$('applyPosAllBtn').onclick = () => {
+  const src = project.slides[activeIdx];
+  project.slides.forEach((s) => {
+    s.textPosV = src.textPosV; s.textAlign = src.textAlign;
+    s.textOffsetX = src.textOffsetX; s.textOffsetY = src.textOffsetY; s.titleScale = src.titleScale;
+  });
+  markDirty(); flash('모든 장에 적용했습니다!');
+};
+
+$('saveTplBtn').onclick = () => {
+  const s = project.slides[activeIdx];
+  const name = prompt('저장할 템플릿 이름:', `${getSlideTypeLabel(s.type)} 스타일 ${customTemplates.length + 1}`);
+  if (!name?.trim()) return;
+  customTemplates.unshift({
+    id: 'tpl_' + Date.now(), name: name.trim(), presetId: project.presetId,
+    slideStyle: { type: s.type, theme: s.theme, textPosV: s.textPosV, textAlign: s.textAlign, textOffsetX: s.textOffsetX ?? 0, textOffsetY: s.textOffsetY ?? 0, titleScale: s.titleScale ?? 100 }
+  });
+  localStorage.setItem(STORAGE_TEMPLATES, JSON.stringify(customTemplates));
+  renderTemplates(); flash('내 템플릿에 저장했습니다!');
+};
+
+$('presetSelect').onchange = (e) => { project.presetId = e.target.value; markDirty(); renderAll(); };
+$('ratioSelect').onchange = (e) => { project.aspectRatio = e.target.value; markDirty(); renderAll(); };
+$('mastheadInput').oninput = (e) => { project.brandMasthead = e.target.value; markDirty(); renderPreview(); };
+$('zhTitleInput').oninput = (e) => { project.captions.zhTitle = e.target.value; $('zhTitleLen').textContent = e.target.value.length; markDirty(); };
+$('captionInput').oninput = (e) => { project.captions[lang] = e.target.value; markDirty(); };
+$('copyZhTitleBtn').onclick = () => { navigator.clipboard.writeText(project.captions.zhTitle || ''); flash('샤오홍슈 제목 복사됨!'); };
+$('copyCaptionBtn').onclick = () => { navigator.clipboard.writeText(project.captions[lang] || ''); flash('본문 복사됨!'); };
+
+$('viewSingleBtn').onclick = () => { viewMode = 'single'; $('viewSingleBtn').className = 'btn btn-sm btn-primary'; $('viewCarouselBtn').className = 'btn btn-sm btn-secondary'; renderPreview(); };
+$('viewCarouselBtn').onclick = () => { viewMode = 'carousel'; $('viewCarouselBtn').className = 'btn btn-sm btn-primary'; $('viewSingleBtn').className = 'btn btn-sm btn-secondary'; renderPreview(); };
+
+// Modals
+$('draftBtn').onclick = () => $('draftModal').classList.remove('hidden');
+$('closeDraftBtn').onclick = $('cancelDraftBtn').onclick = () => $('draftModal').classList.add('hidden');
+$('applyDraftBtn').onclick = () => {
+  const blocks = $('draftTextarea').value.split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean);
+  if (!blocks.length) return;
+  if (!confirm('현재 슬라이드가 새 원고로 바뀝니다. 계속할까요?')) return;
+  const themes = ['burgundy', 'pink', 'white', 'black'];
+  project.slides = blocks.map((b, idx) => {
+    const lines = b.split('\n').map((l) => l.trim()).filter(Boolean);
+    const type = idx === 0 ? 'cover' : idx === blocks.length - 1 && blocks.length >= 3 ? 'outro' : 'photo-split';
+    return {
+      id: 's_' + Date.now() + '_' + idx, type, theme: themes[idx % themes.length], image: '', imagePosX: 50, imagePosY: 50, imageZoom: 100,
+      text: { kr: { kicker: idx === 0 ? 'NEW ISSUE' : `0${idx} / POINT`, title: lines[0] || '', subtitle: '', body: lines.slice(1).join('\n') }, en: {}, zh: {} }
+    };
+  });
+  activeIdx = 0; lang = 'kr'; $('draftModal').classList.add('hidden'); markDirty(); renderAll();
+};
+
+$('apiBtn').onclick = () => {
+  $('apiProviderSelect').value = apiSettings.provider || 'deepl';
+  $('apiKeyInput').value = apiSettings.apiKey || '';
+  $('apiModal').classList.remove('hidden');
+};
+$('closeApiBtn').onclick = $('cancelApiBtn').onclick = () => $('apiModal').classList.add('hidden');
+$('saveApiBtn').onclick = () => {
+  apiSettings = { provider: $('apiProviderSelect').value, apiKey: $('apiKeyInput').value.trim() };
+  localStorage.setItem(STORAGE_API, JSON.stringify(apiSettings));
+  $('apiModal').classList.add('hidden'); flash('API 설정 저장됨!');
+};
+
+$('autoTransBtn').onclick = async () => {
+  if (!apiSettings.apiKey) return $('apiBtn').click();
+  flash('번역 중...');
+  try {
+    const texts = [];
+    project.slides.forEach((s) => {
+      const k = s.text.kr || {};
+      texts.push(k.kicker || '', k.title || '', k.subtitle || '', k.body || '');
+    });
+    texts.push(project.captions.kr || '');
+    const nonEmpty = texts.map((t, i) => (t.trim() ? i : -1)).filter((i) => i >= 0);
+    const payload = nonEmpty.map((i) => texts[i]);
+    if (payload.length === 0) return flash('한국어 원고를 먼저 입력해 주세요.', true);
+
+    let out = [];
+    if (apiSettings.provider === 'deepl') {
+      const ep = apiSettings.apiKey.endsWith(':fx') ? 'https://api-free.deepl.com/v2/translate' : 'https://api.deepl.com/v2/translate';
+      const r = await fetch(ep, { method: 'POST', headers: { Authorization: 'DeepL-Auth-Key ' + apiSettings.apiKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ text: payload, source_lang: 'KO', target_lang: lang === 'zh' ? 'ZH-HANS' : 'EN-US' }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.message || 'DeepL 오류');
+      out = d.translations.map((x) => x.text);
+    } else if (apiSettings.provider === 'google') {
+      const r = await fetch('https://translation.googleapis.com/language/translate/v2', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-goog-api-key': apiSettings.apiKey }, body: JSON.stringify({ q: payload, source: 'ko', target: lang === 'zh' ? 'zh-CN' : 'en', format: 'text' }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error?.message || 'Google 번역 오류');
+      out = d.data.translations.map((x) => x.translatedText);
+    } else {
+      const r = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { Authorization: 'Bearer ' + apiSettings.apiKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'gpt-4o-mini', response_format: { type: 'json_object' }, messages: [{ role: 'system', content: 'Translate items array into ' + (lang === 'zh' ? 'Simplified Chinese' : 'English') + '. Return {"translations":[...]}.' }, { role: 'user', content: JSON.stringify({ items: payload }) }] }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error?.message || 'OpenAI 오류');
+      out = JSON.parse(d.choices[0].message.content).translations || [];
+    }
+
+    const merged = [...texts];
+    nonEmpty.forEach((origI, j) => { merged[origI] = out[j] ?? texts[origI]; });
+    project.slides.forEach((s, idx) => {
+      const b = idx * 4;
+      s.text[lang] = { kicker: merged[b], title: merged[b + 1], subtitle: merged[b + 2], body: merged[b + 3] };
+    });
+    project.captions[lang] = merged[merged.length - 1] || '';
+    markDirty(); renderAll(); flash('번역 완료!');
+  } catch (e) { flash(e.message, true); }
+};
+
+window.addEventListener('resize', renderPreview);
+renderAll();
+</script>
+</body>
+</html>
